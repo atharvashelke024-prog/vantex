@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isTimestampValid(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['USD', 'INR', 'EUR', 'GBP', 'USDT'];
+    }
+
+    function isValidMarket(val) {
+      return val is string && val in ['FOREX', 'INDIAN', 'CRYPTO'];
+    }
+
+    function isValidDirection(val) {
+      return val is string && val in ['LONG', 'SHORT'];
+    }
+
+    function isValidOutcome(val) {
+      return val is string && val in ['WIN', 'LOSS', 'BREAKEVEN'];
+    }
+
+    function isValidExitReason(val) {
+      return val is string && val in ['TP_HIT', 'SL_HIT', 'MANUAL', 'TRAILING_SL', 'BREAKEVEN'];
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             isValidCurrency(data.defaultCurrency) &&
+             data.startingBalance is number && data.startingBalance >= 0 && data.startingBalance <= 100000000000 &&
+             (!('preferredMarkets' in data) || (
+               data.preferredMarkets is list &&
+               data.preferredMarkets.size() <= 5 &&
+               (data.preferredMarkets.size() == 0 || data.preferredMarkets[0] is string)
+             ));
+    }
+
+    function isValidTrade(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 30 &&
+             isValidMarket(data.market) &&
+             isValidDirection(data.direction) &&
+             data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 1000000000 &&
+             data.exitPrice is number && data.exitPrice > 0 && data.exitPrice <= 1000000000 &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 1000000000 &&
+             data.fees is number && data.fees >= 0 && data.fees <= 1000000000 &&
+             data.grossPnl is number && data.grossPnl >= -10000000000 && data.grossPnl <= 10000000000 &&
+             data.netPnl is number && data.netPnl >= -10000000000 && data.netPnl <= 10000000000 &&
+             isValidCurrency(data.currency) &&
+             isValidOutcome(data.outcome) &&
+             data.psychology is string && data.psychology.size() >= 1 && data.psychology.size() <= 60 &&
+             (!('psychologyNote' in data) || (data.psychologyNote is string && data.psychologyNote.size() <= 500)) &&
+             data.setup is string && data.setup.size() >= 1 && data.setup.size() <= 60 &&
+             (!('riskRewardRatio' in data) || (data.riskRewardRatio is number && data.riskRewardRatio >= 0 && data.riskRewardRatio <= 1000)) &&
+             (!('stopLoss' in data) || (data.stopLoss is number && data.stopLoss >= 0 && data.stopLoss <= 1000000000)) &&
+             (!('takeProfit' in data) || (data.takeProfit is number && data.takeProfit >= 0 && data.takeProfit <= 1000000000)) &&
+             (!('slPips' in data) || (data.slPips is number && data.slPips >= 0 && data.slPips <= 10000000)) &&
+             (!('tpPips' in data) || (data.tpPips is number && data.tpPips <= 10000000 && data.tpPips >= 0)) &&
+             (!('exitReason' in data) || isValidExitReason(data.exitReason)) &&
+             (!('brokerName' in data) || (data.brokerName is string && data.brokerName.size() <= 60)) &&
+             (!('ticketId' in data) || (data.ticketId is string && data.ticketId.size() <= 80)) &&
+             data.tradeDateMillis is number && data.tradeDateMillis >= 0 &&
+             data.exitDateMillis is number && data.exitDateMillis >= data.tradeDateMillis &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             (!('tags' in data) || (
+               data.tags is list &&
+               data.tags.size() <= 10 &&
+               (data.tags.size() == 0 || data.tags[0] is string)
+             ));
+    }
+
+    function isValidCustomTag(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.kind is string && data.kind in ['SETUP', 'PSYCHOLOGY'] &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 40;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'defaultCurrency', 'startingBalance', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'defaultCurrency', 'startingBalance', 'preferredMarkets', 'createdAt', 'updatedAt']) &&
+                       isTimestampValid(incoming().createdAt) &&
+                       isTimestampValid(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isTimestampValid(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultCurrency', 'startingBalance', 'preferredMarkets', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /trades/{tradeId} {
+        allow get: if isOwner(userId) && isValidId(tradeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(tradeId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'symbol', 'market', 'direction',
+                           'entryPrice', 'exitPrice', 'quantity', 'fees',
+                           'grossPnl', 'netPnl', 'currency', 'outcome',
+                           'psychology', 'setup', 'tradeDateMillis', 'exitDateMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'symbol', 'market', 'direction',
+                           'entryPrice', 'exitPrice', 'quantity', 'fees',
+                           'grossPnl', 'netPnl', 'currency', 'outcome',
+                           'psychology', 'psychologyNote', 'setup',
+                           'riskRewardRatio', 'stopLoss', 'takeProfit',
+                           'slPips', 'tpPips', 'exitReason', 'brokerName', 'ticketId',
+                           'tradeDateMillis', 'exitDateMillis', 'notes', 'tags',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isTimestampValid(incoming().createdAt) &&
+                         isTimestampValid(incoming().updatedAt) &&
+                         isValidTrade(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(tradeId) &&
+                         isValidTrade(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isTimestampValid(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'symbol', 'market', 'direction',
+                           'entryPrice', 'exitPrice', 'quantity', 'fees',
+                           'grossPnl', 'netPnl', 'currency', 'outcome',
+                           'psychology', 'psychologyNote', 'setup',
+                           'riskRewardRatio', 'stopLoss', 'takeProfit',
+                           'slPips', 'tpPips', 'exitReason', 'brokerName', 'ticketId',
+                           'tradeDateMillis', 'exitDateMillis', 'notes', 'tags',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(tradeId);
+      }
+
+      match /customTags/{tagId} {
+        allow get: if isOwner(userId) && isValidId(tagId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(tagId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'kind', 'label', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'kind', 'label', 'createdAt']) &&
+                         isTimestampValid(incoming().createdAt) &&
+                         isValidCustomTag(incoming());
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(tagId);
+      }
+    }
+  }
+}

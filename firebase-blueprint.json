@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Trader profile and cloud-synced journal preferences scoped to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Trader display name."
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "enum": ["USD", "INR", "EUR", "GBP", "USDT"],
+          "description": "Preferred account currency."
+        },
+        "startingBalance": {
+          "type": "number",
+          "description": "Starting trading account balance used for equity curve and returns."
+        },
+        "preferredMarkets": {
+          "type": "array",
+          "description": "Optional list of active markets (max 5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "defaultCurrency", "startingBalance", "createdAt", "updatedAt"]
+    },
+    "Trade": {
+      "title": "Trade",
+      "description": "Individual trading journal entry for Forex, Indian Market, or Crypto trades with PnL, setup, and psychology tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "symbol": {
+          "type": "string",
+          "description": "Instrument ticker symbol such as EUR/USD, NIFTY 50, BANKNIFTY, or BTC/USDT."
+        },
+        "market": {
+          "type": "string",
+          "enum": ["FOREX", "INDIAN", "CRYPTO"],
+          "description": "Market category."
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["LONG", "SHORT"],
+          "description": "Trade side."
+        },
+        "entryPrice": {
+          "type": "number",
+          "description": "Entry price (> 0)."
+        },
+        "exitPrice": {
+          "type": "number",
+          "description": "Exit price (> 0)."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Position size in lots, shares, or coin units (> 0)."
+        },
+        "fees": {
+          "type": "number",
+          "description": "Brokerage, commission, swap, STT, or funding fees (>= 0)."
+        },
+        "grossPnl": {
+          "type": "number",
+          "description": "Gross profit or loss before fees."
+        },
+        "netPnl": {
+          "type": "number",
+          "description": "Net profit or loss after fees."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "INR", "EUR", "GBP", "USDT"],
+          "description": "Trade currency."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["WIN", "LOSS", "BREAKEVEN"],
+          "description": "Resolved trade outcome."
+        },
+        "psychology": {
+          "type": "string",
+          "description": "Trading psychology emotion or mindset tag for this trade."
+        },
+        "psychologyNote": {
+          "type": "string",
+          "description": "Optional note about emotional state before or during the trade."
+        },
+        "setup": {
+          "type": "string",
+          "description": "Trading strategy or chart setup taken for this trade."
+        },
+        "riskRewardRatio": {
+          "type": "number",
+          "description": "Optional planned or realized risk-to-reward ratio."
+        },
+        "stopLoss": {
+          "type": "number",
+          "description": "Optional stop-loss price."
+        },
+        "takeProfit": {
+          "type": "number",
+          "description": "Optional take-profit price."
+        },
+        "slPips": {
+          "type": "number",
+          "description": "Optional stop-loss distance in pips or points."
+        },
+        "tpPips": {
+          "type": "number",
+          "description": "Optional take-profit distance in pips or points."
+        },
+        "exitReason": {
+          "type": "string",
+          "enum": ["TP_HIT", "SL_HIT", "MANUAL", "TRAILING_SL", "BREAKEVEN"],
+          "description": "Optional trade exit trigger (e.g. TP hit, SL hit, or manual close)."
+        },
+        "brokerName": {
+          "type": "string",
+          "description": "Optional source broker or platform name (e.g. MetaTrader 5, Zerodha Kite, Binance)."
+        },
+        "ticketId": {
+          "type": "string",
+          "description": "Optional broker position or order ticket ID used for duplicate detection."
+        },
+        "tradeDateMillis": {
+          "type": "integer",
+          "description": "Trade entry timestamp in epoch milliseconds."
+        },
+        "exitDateMillis": {
+          "type": "integer",
+          "description": "Trade exit timestamp in epoch milliseconds (>= tradeDateMillis)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional trade review notes and lessons learned."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Optional list of custom labels (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Document creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "symbol",
+        "market",
+        "direction",
+        "entryPrice",
+        "exitPrice",
+        "quantity",
+        "fees",
+        "grossPnl",
+        "netPnl",
+        "currency",
+        "outcome",
+        "psychology",
+        "setup",
+        "tradeDateMillis",
+        "exitDateMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomTag": {
+      "title": "CustomTag",
+      "description": "User-defined custom setup strategy or psychology emotion tag.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["SETUP", "PSYCHOLOGY"],
+          "description": "Whether this custom tag is a Setup or Psychology option."
+        },
+        "label": {
+          "type": "string",
+          "description": "Display label (1..40 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "kind", "label", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user trader profile and cloud-synced journal preferences."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/Trade" },
+      "description": "Per-user collection of logged Forex, Indian Market, and Crypto trades."
+    },
+    "/users/{userId}/customTags/{tagId}": {
+      "schema": { "$ref": "#/entities/CustomTag" },
+      "description": "Per-user custom Setup and Psychology preset tags."
+    }
+  }
+}
